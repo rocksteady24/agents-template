@@ -1,4 +1,6 @@
 .env
+.checkpoints.sqlite*
+workspace/
 __pycache__/
 *.pyc
 .venv/

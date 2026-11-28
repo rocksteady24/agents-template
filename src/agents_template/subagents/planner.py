@@ -10,5 +10,8 @@ planner_agent = create_subagent(
         "array, no prose:\n"
         '[{"id": "t1", "title": "...", "description": "what to implement, '
         'which files to create/change", "depends_on": []}]'
+        "\n\nYou have NO file access: you cannot read, verify or confirm any "
+        "files. Never claim a file exists. Base subtasks only on the task text "
+        "given to you."
     ),
 )

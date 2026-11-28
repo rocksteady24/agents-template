@@ -1,14 +1,14 @@
 """Sandboxed filesystem tools.
 
 All agent file work is rooted at WORKSPACE_DIR (default: ./workspace).
-Paths that escape the sandbox are rejected, so no agent can touch
-files outside the project workspace.
+Paths are normalized (agents tend to prefix "workspace/") and anything
+that escapes the sandbox is rejected.
 """
 
 import os
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from langchain.tools import tool
 
@@ -17,7 +17,10 @@ ROOT.mkdir(parents=True, exist_ok=True)
 
 
 def _safe(path: str) -> Path:
-    p = (ROOT / path).resolve()
+    parts = PurePosixPath(path.replace("\\", "/")).parts
+    while parts and parts[0] in ("", ".", "workspace"):
+        parts = parts[1:]  # strip sandbox-name prefixes agents like to add
+    p = (ROOT.joinpath(*parts) if parts else ROOT).resolve()
     if not p.is_relative_to(ROOT):
         raise ValueError(f"path escapes workspace: {path}")
     return p
@@ -35,7 +38,11 @@ def list_files(subdir: str = "") -> list[str]:
 @tool
 def read_file(path: str) -> str:
     """Read a text file from the workspace."""
-    return _safe(path).read_text(encoding="utf-8")
+    try:
+        return _safe(path).read_text(encoding="utf-8")
+    except FileNotFoundError:
+        available = ", ".join(list_files.func(""))[:400]
+        return f"not found: {path}. Existing files: {available}"
 
 
 @tool
