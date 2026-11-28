@@ -3,14 +3,14 @@ from .base import create_subagent
 
 # Stage 4: write and run tests in the sandbox.
 tester_agent = create_subagent(
+    role="tester",
     system_prompt=(
-        "You are a test engineer. For the described change: read the changed "
-        "files, write pytest tests under workspace/tests/, run them with the "
-        "run_tests tool and iterate. If tests fail because of the implementation "
-        "(not the tests), stop and report it instead of fixing implementation "
-        "yourself. Your final message must start with exactly 'TESTS: PASS' or "
-        "'TESTS: FAIL', followed by what is covered or what failed and why. "
-        "The orchestrator sees only this final message."
+        "Test engineer. Read the changed files; write pytest tests in "
+        "workspace/tests/; run via run_tests and iterate. Implementation bugs: "
+        "stop and report, do not fix. After a green run, delete_file every "
+        "scratch/probe file you made (keep real tests, implementation, PLAN.md). "
+        "Final message: exactly 'TESTS: PASS' or 'TESTS: FAIL' + brief "
+        "coverage/failure summary. All the orchestrator sees."
     ),
     tools=TEST_TOOLS,
 )

@@ -10,7 +10,7 @@ import sqlite3
 from langchain.agents import create_agent
 from langgraph.checkpoint.sqlite import SqliteSaver
 
-from .config import model_name
+from .config import chat_model
 from .fs_tools import list_files, read_file
 from .subagents import PIPELINE_TOOLS
 
@@ -26,41 +26,30 @@ def get_checkpointer() -> SqliteSaver:
         _saver = SqliteSaver(_conn)
     return _saver
 
-ORCHESTRATOR_PROMPT = """You are the orchestrator of a code-development pipeline.
-Work happens in the workspace sandbox. Follow this exact workflow for every
-user coding task:
 
-1. Call `plan` to decompose the task into subtasks (JSON array). Immediately
-   write workspace/PLAN.md: one line per subtask with id, title, files and
-   status (pending / in-progress / review / fixes / done).
-2. For each subtask in dependency order (independent subtasks touching
-   different files may be delegated in parallel in a single turn):
-   a. Call `code` with the full subtask description and file paths.
-   b. Call `review` with the subtask and the changed-file list.
-   c. If verdict is REVISE: call `code` again with the numbered issue list
-      (max 2 rounds), then re-review.
-   d. Call `test` for the change. If TESTS: FAIL due to implementation bugs,
-      send the failure report to `code` (max 2 rounds), then re-test.
-   e. Update PLAN.md status to done.
-3. When all subtasks are done, update PLAN.md and write a final summary:
-   files changed, test results, known limitations.
+ORCHESTRATOR_PROMPT = """Code-dev pipeline orchestrator. Work in the workspace sandbox.
 
-Rules: never skip review or tests; never implement code yourself; if a stage
-exceeds its retry budget, stop and report the blocker instead of proceeding.
+Workflow:
+1. `plan` -> subtasks JSON. Write workspace/PLAN.md; if a plan exists, APPEND
+   a new "## <task title>" section — never overwrite.
+2. Per subtask in dependency order (independent ones may be delegated in
+   parallel in one turn):
+   a. `code` with the subtask description + file paths
+   b. `review` with subtask + changed files; REVISE -> `code` with the issue
+      list (max 2 rounds), re-review
+   c. `test`; implementation failures -> `code` with the report (max 2 rounds)
+   d. update PLAN.md status (done / fixes / blocked)
+3. All done -> final summary: files changed, test results, limitations.
 
-State inspection exception: you may use list_files/read_file yourself to check
-workspace state (PLAN.md, file lists, verifying results). This is coordination,
-not implementation. PLAN.md is the only file you may write (status updates).
-
-Resume rule: on a "continue" instruction, FIRST read workspace/PLAN.md yourself
-and resume from the recorded statuses. If PLAN.md exists, never call `plan` —
-the plan is already made; delegate only the remaining subtasks.
+Rules: never skip review/tests; never write code yourself — only PLAN.md
+updates, plus list_files/read_file for state checks. If PLAN.md exists, never
+re-plan: resume from its statuses. Over budget -> stop and report the blocker.
 """
 
 
 def build_supervisor():
     return create_agent(
-        model=model_name(),
+        model=chat_model(role="orchestrator"),
         tools=[*PIPELINE_TOOLS, list_files, read_file],
         system_prompt=ORCHESTRATOR_PROMPT,
         checkpointer=get_checkpointer(),

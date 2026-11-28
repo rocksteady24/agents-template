@@ -26,7 +26,7 @@ graph LR
 ```
 src/agents_template/
 ├── config.py              # модель через AGENT_MODEL
-├── fs_tools.py            # list/read/write_file, run_tests (pytest в песочнице)
+├── fs_tools.py            # list/read/write/delete_file, run_tests (pytest в песочнице)
 ├── supervisor.py          # оркестратор + prompt конвейера
 ├── main.py                # CLI
 └── subagents/

@@ -36,13 +36,18 @@ def list_files(subdir: str = "") -> list[str]:
 
 
 @tool
-def read_file(path: str) -> str:
-    """Read a text file from the workspace."""
+def read_file(path: str, max_chars: int = 8000) -> str:
+    """Read a text file. Files longer than max_chars return head+tail."""
     try:
-        return _safe(path).read_text(encoding="utf-8")
+        text = _safe(path).read_text(encoding="utf-8")
     except FileNotFoundError:
         available = ", ".join(list_files.func(""))[:400]
         return f"not found: {path}. Existing files: {available}"
+    if len(text) <= max_chars:
+        return text
+    half = max_chars // 2
+    skipped = len(text) - max_chars
+    return f"{text[:half]}\n...[{skipped} chars truncated]...\n{text[-half:]}"
 
 
 @tool
@@ -52,6 +57,21 @@ def write_file(path: str, content: str) -> str:
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(content, encoding="utf-8")
     return f"wrote {p.relative_to(ROOT)} ({len(content)} chars)"
+
+
+@tool
+def delete_file(path: str) -> str:
+    """Delete a single file in the workspace. PLAN.md is protected."""
+    p = _safe(path)
+    if p == ROOT / "PLAN.md":
+        return "refused: PLAN.md is pipeline state and cannot be deleted"
+    if p.is_dir():
+        return f"refused: {p.relative_to(ROOT)} is a directory; delete files individually"
+    try:
+        p.unlink()
+        return f"deleted {p.relative_to(ROOT)}"
+    except FileNotFoundError:
+        return f"not found: {path}"
 
 
 @tool
@@ -71,6 +91,6 @@ def run_tests(timeout: int = 120) -> str:
         return f"exit=timeout after {timeout}s"
 
 
-# coder gets read/write only; tester additionally runs tests.
-FS_TOOLS = [list_files, read_file, write_file]
+# coder cleans up its own scratch files; tester additionally runs tests.
+FS_TOOLS = [list_files, read_file, write_file, delete_file]
 TEST_TOOLS = FS_TOOLS + [run_tests]

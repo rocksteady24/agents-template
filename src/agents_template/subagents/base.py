@@ -10,12 +10,14 @@ import os
 from langchain.agents import AgentState, create_agent
 from langchain.tools import ToolRuntime, tool
 
-from ..config import model_name
+from ..config import chat_model
 
 
-def create_subagent(system_prompt: str, tools: list | None = None):
+def create_subagent(system_prompt: str, tools: list | None = None, role: str = ""):
     """Create a stateless subagent. Memory stays with the orchestrator."""
-    return create_agent(model=model_name(), tools=tools or [], system_prompt=system_prompt)
+    return create_agent(
+        model=chat_model(role), tools=tools or [], system_prompt=system_prompt
+    )
 
 
 def as_tool(subagent, name: str, description: str, mode: str = "isolated"):

@@ -2,6 +2,7 @@ import argparse
 import os
 import sqlite3
 import sys
+from datetime import datetime, timezone
 
 from langchain_core.messages import HumanMessage
 
@@ -46,7 +47,10 @@ def main() -> None:
         # is worse than picking the wrong fresh one
         thread_id = os.getenv("RUN_ID") or _latest_thread()
     else:
-        thread_id = os.getenv("RUN_ID", "default")
+        # every new task gets its own clean thread; name one with RUN_ID
+        thread_id = os.getenv("RUN_ID") or datetime.now(timezone.utc).strftime(
+            "run-%Y%m%d-%H%M%S"
+        )
     config = {
         "configurable": {"thread_id": thread_id},
         "recursion_limit": int(os.getenv("RECURSION_LIMIT", "150")),
