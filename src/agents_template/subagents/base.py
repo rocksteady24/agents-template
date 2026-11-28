@@ -5,6 +5,8 @@ its work in its own context window and returns a final report. Trace
 prints show delegation in both directions.
 """
 
+import os
+
 from langchain.agents import AgentState, create_agent
 from langchain.tools import ToolRuntime, tool
 
@@ -30,7 +32,8 @@ def as_tool(subagent, name: str, description: str, mode: str = "isolated"):
             subagent_input = list(runtime.state["messages"])
         else:
             subagent_input = [{"role": "user", "content": query}]
-        result = subagent.invoke({"messages": subagent_input})
+        config = {"recursion_limit": int(os.getenv("SUBAGENT_RECURSION_LIMIT", "80"))}
+        result = subagent.invoke({"messages": subagent_input}, config)
         content = result["messages"][-1].content
         print(f"=== [{name} -> orchestrator] {str(content)[:200]}")
         return content
