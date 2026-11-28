@@ -1,0 +1,29 @@
+[project]
+name = "agents-template"
+version = "0.1.0"
+description = "LangChain subagents template: supervisor + subagents wrapped as tools"
+requires-python = ">=3.10"
+dependencies = [
+    "langchain>=1.0",
+    "langgraph>=1.0",
+    "langchain-openai>=1.0",
+    "python-dotenv>=1.0",
+    "langchain-openrouter>=0.2.9",
+]
+
+[project.optional-dependencies]
+anthropic = ["langchain-anthropic>=1.0"]
+google = ["langchain-google-genai>=3.0"]
+
+[project.scripts]
+agent = "agents_template.main:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["uv_build>=0.8,<1"]
+build-backend = "uv_build"
+
+[tool.uv]
+package = true

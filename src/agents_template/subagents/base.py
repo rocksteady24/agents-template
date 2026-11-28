@@ -1,0 +1,38 @@
+"""Subagent factory + wrapping a subagent as a tool (tool-per-agent pattern).
+
+Each pipeline stage runs isolated: it gets only its subtask query, does
+its work in its own context window and returns a final report. Trace
+prints show delegation in both directions.
+"""
+
+from langchain.agents import AgentState, create_agent
+from langchain.tools import ToolRuntime, tool
+
+from ..config import model_name
+
+
+def create_subagent(system_prompt: str, tools: list | None = None):
+    """Create a stateless subagent. Memory stays with the orchestrator."""
+    return create_agent(model=model_name(), tools=tools or [], system_prompt=system_prompt)
+
+
+def as_tool(subagent, name: str, description: str, mode: str = "isolated"):
+    """Wrap a subagent as a tool callable by the orchestrator.
+
+    mode: "isolated" -> subagent gets only the query (default).
+          "forked"   -> subagent gets the parent's full message history.
+    """
+
+    @tool(name, description=description)
+    def call_subagent(query: str, runtime: ToolRuntime[None, AgentState]):
+        print(f"\n=== [orchestrator -> {name}] {query[:140]}")
+        if mode == "forked":
+            subagent_input = list(runtime.state["messages"])
+        else:
+            subagent_input = [{"role": "user", "content": query}]
+        result = subagent.invoke({"messages": subagent_input})
+        content = result["messages"][-1].content
+        print(f"=== [{name} -> orchestrator] {str(content)[:200]}")
+        return content
+
+    return call_subagent
